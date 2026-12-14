@@ -1,0 +1,149 @@
+{
+ "pulled": "2026-12-13",
+ "files": {
+  "gspc": {
+   "source": "Yahoo Finance",
+   "code": "^GSPC",
+   "file": "data/raw/gspc.parquet",
+   "rows": 9305,
+   "first": "1990-01-02",
+   "last": "2026-12-11",
+   "sha256": "61cc8cc1f7a204c6a1d6346d8a6be44567acc11232c80436596416d116d41192"
+  },
+  "spy": {
+   "source": "Yahoo Finance (adjusted)",
+   "code": "SPY",
+   "file": "data/raw/spy.parquet",
+   "rows": 8526,
+   "first": "1993-01-29",
+   "last": "2026-12-11",
+   "sha256": "a417a73df2d5885be3dc7fd28a7593d5c342e141b72e9e3816eb77884bedc875"
+  },
+  "xlb": {
+   "source": "Yahoo Finance (adjusted)",
+   "code": "XLB",
+   "file": "data/raw/xlb.parquet",
+   "rows": 7036,
+   "first": "1998-12-22",
+   "last": "2026-12-11",
+   "sha256": "a69e023497b8c8bcead73141fe5235b2c5e5c7fa0ffa446896596f71386c2ab2"
+  },
+  "xle": {
+   "source": "Yahoo Finance (adjusted)",
+   "code": "XLE",
+   "file": "data/raw/xle.parquet",
+   "rows": 7036,
+   "first": "1998-12-22",
+   "last": "2026-12-11",
+   "sha256": "8e63660197de3af79fd089934793f464dd8a18124beb9e707be9c92aaf4be5d6"
+  },
+  "xlf": {
+   "source": "Yahoo Finance (adjusted)",
+   "code": "XLF",
+   "file": "data/raw/xlf.parquet",
+   "rows": 7036,
+   "first": "1998-12-22",
+   "last": "2026-12-11",
+   "sha256": "e5ed25d6667f2e1f2ec17d54311e525b3271bafc7a6ea63c673a959e8dd49393"
+  },
+  "xli": {
+   "source": "Yahoo Finance (adjusted)",
+   "code": "XLI",
+   "file": "data/raw/xli.parquet",
+   "rows": 7036,
+   "first": "1998-12-22",
+   "last": "2026-12-11",
+   "sha256": "5028405e75616ecfa67072255c46a1394600fc76f647ecfe57f18ad1fdf4a09c"
+  },
+  "xlk": {
+   "source": "Yahoo Finance (adjusted)",
+   "code": "XLK",
+   "file": "data/raw/xlk.parquet",
+   "rows": 7036,
+   "first": "1998-12-22",
+   "last": "2026-12-11",
+   "sha256": "fdeb5b07c66dbc84dabcd6fb21ef67a4804ad70c0cae6a67c695573b0ba6ff08"
+  },
+  "xlp": {
+   "source": "Yahoo Finance (adjusted)",
+   "code": "XLP",
+   "file": "data/raw/xlp.parquet",
+   "rows": 7036,
+   "first": "1998-12-22",
+   "last": "2026-12-11",
+   "sha256": "e529b4c4c88e809f890f2b7b724e95cecfbb50590d7f0a8fc9d36412429dc11a"
+  },
+  "xlu": {
+   "source": "Yahoo Finance (adjusted)",
+   "code": "XLU",
+   "file": "data/raw/xlu.parquet",
+   "rows": 7036,
+   "first": "1998-12-22",
+   "last": "2026-12-11",
+   "sha256": "18a589e88db8167783d0b57b080d033cde80f804466ce53952891a1ff95b1618"
+  },
+  "xlv": {
+   "source": "Yahoo Finance (adjusted)",
+   "code": "XLV",
+   "file": "data/raw/xlv.parquet",
+   "rows": 7036,
+   "first": "1998-12-22",
+   "last": "2026-12-11",
+   "sha256": "4428124d4105c87e776d82d2a61c0397795564599e7b2cfd8dd7b58387647e16"
+  },
+  "xly": {
+   "source": "Yahoo Finance (adjusted)",
+   "code": "XLY",
+   "file": "data/raw/xly.parquet",
+   "rows": 7036,
+   "first": "1998-12-22",
+   "last": "2026-12-11",
+   "sha256": "c300ec2efb10853ac82c35e037b2cad92345816fea387195e778fb917ca8f23b"
+  },
+  "vix": {
+   "source": "FRED",
+   "code": "VIXCLS",
+   "file": "data/raw/vix.parquet",
+   "rows": 9336,
+   "first": "1990-01-02",
+   "last": "2026-12-10",
+   "sha256": "0da5365716f716106ef38d1891f6eded7453cacf7948831233a2abbb5b87d7e9"
+  },
+  "vix3m": {
+   "source": "FRED",
+   "code": "VXVCLS",
+   "file": "data/raw/vix3m.parquet",
+   "rows": 4785,
+   "first": "2007-12-04",
+   "last": "2026-12-10",
+   "sha256": "630c2d1134b0d33a85e8ab8743d12ac310ca640e298f7f30284a2e9d22f643c0"
+  },
+  "vix9d": {
+   "source": "Cboe",
+   "code": "VIX9D",
+   "file": "data/raw/vix9d.parquet",
+   "rows": 4009,
+   "first": "2011-01-04",
+   "last": "2026-12-11",
+   "sha256": "a71e5c60a4570ad6dae5a93b474b2be7e4c6ce46f194e9d581f1f3c93be0a542"
+  },
+  "vix_cboe": {
+   "source": "Cboe",
+   "code": "VIX",
+   "file": "data/raw/vix_cboe.parquet",
+   "rows": 9336,
+   "first": "1990-01-02",
+   "last": "2026-12-11",
+   "sha256": "854b0fca44b95ba9d1ce60fa9f37076b853b34ed459fddf2d8a2c3063a4f3d86"
+  },
+  "events": {
+   "source": "Fed and BLS release calendars",
+   "code": "fomc, cpi, payrolls",
+   "file": "data/events.csv",
+   "rows": 1061,
+   "first": "1994-02-04",
+   "last": "2027-12-08",
+   "sha256": "46bc7229ae94d3e898c061aad65c6db60dbf9bccfad34a34fdec9966eb02ec48"
+  }
+ }
+}
