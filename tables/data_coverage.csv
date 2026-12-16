@@ -1,17 +1,4 @@
 ,source,code,rows,first,last
 gspc,Yahoo Finance,^GSPC,9305,1990-01-02,2026-12-11
-spy,Yahoo Finance (adjusted),SPY,8526,1993-01-29,2026-12-11
-xlb,Yahoo Finance (adjusted),XLB,7036,1998-12-22,2026-12-11
-xle,Yahoo Finance (adjusted),XLE,7036,1998-12-22,2026-12-11
-xlf,Yahoo Finance (adjusted),XLF,7036,1998-12-22,2026-12-11
-xli,Yahoo Finance (adjusted),XLI,7036,1998-12-22,2026-12-11
-xlk,Yahoo Finance (adjusted),XLK,7036,1998-12-22,2026-12-11
-xlp,Yahoo Finance (adjusted),XLP,7036,1998-12-22,2026-12-11
-xlu,Yahoo Finance (adjusted),XLU,7036,1998-12-22,2026-12-11
-xlv,Yahoo Finance (adjusted),XLV,7036,1998-12-22,2026-12-11
-xly,Yahoo Finance (adjusted),XLY,7036,1998-12-22,2026-12-11
 vix,FRED,VIXCLS,9336,1990-01-02,2026-12-10
-vix3m,FRED,VXVCLS,4785,2007-12-04,2026-12-10
-vix9d,Cboe,VIX9D,4009,2011-01-04,2026-12-11
 vix_cboe,Cboe,VIX,9336,1990-01-02,2026-12-11
-events,Fed and BLS release calendars,"fomc, cpi, payrolls",1061,1994-02-04,2027-12-08

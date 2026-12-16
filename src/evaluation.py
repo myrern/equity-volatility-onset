@@ -105,7 +105,7 @@ def block_bootstrap_mean(d, block=60, n_boot=10_000, seed=42):
 
 
 def adoption_check(candidate, locked, r=HEADLINE_R):
-    """The adoption rule fixed in BUILD_LOG step 20. A candidate replaces the locked model only if
+    """The adoption rule (PLAN.md section 8). A candidate replaces the locked model only if
     (1) fold-mean and pooled PR-AUC are both higher, (2) it is cheaper at r with a 60-day block-bootstrap
     interval of the saving that excludes zero, (3) it beats the locked model in more than half the scored years."""
     pc, pl = yearly_pr_auc(candidate), yearly_pr_auc(locked)

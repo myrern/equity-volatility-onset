@@ -1,8 +1,8 @@
 # Forecasting volatility onsets in US equities: pre-declared plan
 
-**Status: DRAFT, awaiting approval.** When approved, the status changes to FROZEN with a date and the file is committed
-before any target, feature or model result is computed. After that, the plan changes only through dated amendments at
-the bottom, each stating which results had been seen when it was made. The test script refuses to run unless the status
+**Status: FROZEN 2026-12-15** (approved by the author; committed before any target, feature or model result was
+computed). The plan now changes only through dated amendments at the bottom, each stating which results had been seen
+when it was made. The test script refuses to run unless the status
 is FINAL (set at step 11, after the model is locked).
 
 ## 1. Question
@@ -117,8 +117,12 @@ p = 1 − Φ((ln c_high − ŷ) / σ̂), where σ̂ is the residual standard dev
   rows from the start of the data to 10 trading days before 1 January of the validation year. A year is scored if it has
   at least 10 positive calm days; pooled metrics use all validation calm days.
 - **Test:** 2020-01-01 to the last labelled day of the data pull. It is read once, by `scripts/read_test_set.py`. The
-  script checks the data hash, refuses to run unless this file says FINAL, and refuses to run twice. The locked model
-  **and every benchmark** are refitted at each year end in the test period (expanding window).
+  script checks the data hash, refuses to run unless this file says FINAL, and refuses to run twice.
+- **The test is a walk-forward, not a single frozen fit.** At each year end of the test period (2020, 2021, ...) the
+  whole locked *procedure* is re-run on all data up to ten trading days before the next year: label cutoffs
+  recomputed, nested CV re-selects the hyperparameters from the locked grid, and the model is refitted. The same applies
+  to every benchmark. Each test year is therefore predicted exactly as each validation year was. What is locked is
+  the procedure (features, model family, grid, rules), not one set of fitted parameters.
 - Every model and benchmark is reported on the test set. Nothing is selected on the test set.
 
 ## 8. Metrics and decision
@@ -196,4 +200,21 @@ p = 1 − Φ((ln c_high − ŷ) / σ̂), where σ̂ is the residual standard dev
 
 ## Amendments
 
-(none)
+### Amendment 1 (2026-12-16): narrowed scope
+
+**Seen when made:** only the data pull (row counts and date ranges, step 2). No return, volatility, target, feature or
+model result had been computed. Reason: keep the study to one question and a short model ladder (a lesson from earlier
+work, where breadth diluted the main result). This amendment overrides the sections above where they differ.
+
+- **One question:** do asymmetric-volatility features predict S&P 500 volatility onsets beyond the VIX? §1 RQ1 (beating
+  persistence) and RQ2 (L against P) remain as steps of the ladder; **RQ4 and §11 (sector ETFs) are removed.**
+- **Challengers (§6):** logistic regression on P, L and V; HistGradientBoosting on V only. Removed: logistic on E,
+  boosting on L. The boosting grid is unchanged.
+- **Feature sets (§4):** P, L and V only. **Removed: E (events) and T (VIX3M, VIX9D).**
+- **Benchmarks (§5):** persistence, LHAR and the VIX logistic (still the reference model). **Removed: the VIX > 20 rule,
+  HAR and GJR-GARCH.** LHAR is mapped to a probability as described in §5.
+- **Robustness (§9):** the VIX lagged one trading day, and the cost curve over r. **Removed: SPY instead of `^GSPC`, the
+  90th-percentile cutoff, the set T.**
+- **Data (§2):** only `^GSPC` OHLC and the VIX are used. The Cboe VIX is kept only to cross-check the FRED series in step
+  3. SPY, the sector ETFs, VIX3M, VIX9D and the event calendar are removed from the pull.
+- **Expectations (§10):** unchanged for the parts that remain.

@@ -1,4 +1,4 @@
-"""Data pull (PLAN.md section 2, BUILD_LOG step 2). Every series is public: Yahoo Finance, FRED and Cboe.
+"""Data pull (PLAN.md section 2). Every series is public: Yahoo Finance, FRED and Cboe.
 
 Run `python -m src.data` to download every raw file to data/raw/, write data/manifest.json (pull date, rows, first and
 last date and sha256 of each file) and tables/data_coverage.csv. Nothing here looks at the target or at any result.
@@ -16,19 +16,16 @@ import yfinance as yf
 START = "1990-01-01"
 RAW_DIR = Path("data/raw")
 MANIFEST = Path("data/manifest.json")
-EVENTS = Path("data/events.csv")
 
 INDEX = {"gspc": "^GSPC"}                                   # S&P 500 price index, OHLC as published
-ETFS = {"spy": "SPY", **{t.lower(): t for t in ["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"]}}
-FRED = {"vix": "VIXCLS", "vix3m": "VXVCLS"}
+FRED = {"vix": "VIXCLS"}
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
-CBOE = {"vix9d": "VIX9D", "vix_cboe": "VIX"}                 # VIX from Cboe only to cross-check the FRED series
+CBOE = {"vix_cboe": "VIX"}                 # VIX from Cboe only to cross-check the FRED series
 CBOE_URL = "https://cdn.cboe.com/api/global/us_indices/daily_prices/{}_History.csv"
 
 
-def pull_yahoo(ticker: str, adjusted: bool) -> pd.DataFrame:
-    """Daily OHLC from Yahoo. adjusted=True adjusts all four prices for dividends and splits (used for the ETFs);
-    the index has no dividends, so it is kept as published."""
+def pull_yahoo(ticker: str, adjusted: bool = False) -> pd.DataFrame:
+    """Daily OHLC from Yahoo. The index pays no dividends, so it is kept as published (adjusted=False)."""
     df = yf.download(ticker, start=START, progress=False, auto_adjust=adjusted)
     if df.empty:
         raise RuntimeError(f"Yahoo returned no data for {ticker}")
@@ -75,16 +72,10 @@ def download_raw() -> dict:
 
     for name, ticker in INDEX.items():
         save(name, pull_yahoo(ticker, adjusted=False), "Yahoo Finance", ticker)
-    for name, ticker in ETFS.items():
-        save(name, pull_yahoo(ticker, adjusted=True), "Yahoo Finance (adjusted)", ticker)
     for name, series_id in FRED.items():
         save(name, pull_fred(series_id).to_frame(), "FRED", series_id)
     for name, symbol in CBOE.items():
         save(name, pull_cboe(symbol).to_frame(), "Cboe", symbol)
-    ev = pd.read_csv(EVENTS, parse_dates=["date"])
-    entries["events"] = {"source": "Fed and BLS release calendars", "code": "fomc, cpi, payrolls", "file": str(EVENTS),
-                         "rows": int(len(ev)), "first": str(ev.date.min().date()), "last": str(ev.date.max().date()),
-                         "sha256": sha256(EVENTS)}
     return entries
 
 

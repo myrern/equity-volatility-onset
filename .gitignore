@@ -10,3 +10,6 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+
+# private working log, not published
+BUILD_LOG.md
