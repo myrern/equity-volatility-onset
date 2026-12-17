@@ -1,0 +1,3 @@
+,trading days,calm days,labelled calm days,onset days,episodes,calm share,base rate,scored years
+validation 1998-2019,5535,3894,3894,426,22,0.7035230352303523,0.10939907550077041,14.0
+test 2020-2026 (pooled),1745,1330,1330,139,7,0.7621776504297995,0.10451127819548872,

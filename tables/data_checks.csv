@@ -1,0 +1,21 @@
+check,value
+index rows,9305
+duplicate dates,0
+non-increasing dates,0
+non-positive prices,0
+high below low,0
+close outside range (any),0
+close outside range > 0.5% (dropped),0
+dropped dates,none
+high-low years flagged,none
+spike-reversal days (inspect only),"2008-09-17, 2008-11-20, 2009-01-20, 2011-08-09, 2011-08-10, 2020-03-04, 2020-03-10, 2020-03-12, 2020-03-17"
+VIX FRED vs Cboe: common dates,9335
+VIX FRED vs Cboe: differences > 0.01,0
+VIX dates with no index row (not used),35
+VIX dates with no index row: list,"2004-06-11, 2022-05-30, 2022-06-20, 2022-07-04, 2022-09-05, 2022-11-24, 2023-01-16, 2023-02-20, 2023-05-29, 2023-06-19, 2023-07-04, 2023-09-04, 2023-11-23, 2024-01-15, 2024-02-19, 2024-05-27, 2024-06-19, 2024-07-04, 2024-09-02, 2024-11-28, 2025-01-09, 2025-01-20, 2025-02-17, 2025-05-26, 2025-06-19, 2025-07-04, 2025-09-01, 2025-11-27, 2026-01-19, 2026-02-16, 2026-05-25, 2026-06-19, 2026-07-03, 2026-09-07, 2026-11-26"
+index days after FRED's last VIX (dropped),1
+index days without a FRED VIX (forward-filled),3
+forward-filled dates,"1991-03-01, 1997-01-31, 1997-11-26"
+daily rows,9304
+daily first / last,1990-01-02 / 2026-12-10
+daily missing values,0
