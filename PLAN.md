@@ -1,9 +1,9 @@
 # Forecasting volatility onsets in US equities: pre-declared plan
 
-**Status: FROZEN 2026-12-15** (approved by the author; committed before any target, feature or model result was
-computed). The plan now changes only through dated amendments at the bottom, each stating which results had been seen
-when it was made. The test script refuses to run unless the status
-is FINAL (set at step 11, after the model is locked).
+**Status: FINAL 2026-12-23.** Approved and frozen on 2026-12-15, before any target, feature or model result existed.
+Later changes are the dated amendments at the bottom, each stating which results had been seen; they override the text
+above them. The design was locked on 2026-12-23, after validation and before the test run. The test script refuses to run
+without this status line.
 
 ## 1. Question
 
@@ -316,3 +316,19 @@ beat the logistic.
 **Seen when made:** the benchmark results on validation (step 7). No challenger model. With alerts on 10% of days, the
 VIX and LHAR already detect 95% and 100% of the episodes, so the measure cannot separate models. Detection is therefore
 also reported at 5%. The 10% level stays, and the headline comparison and decision rule do not use episode detection.
+
+## Locked design (2026-12-23, after step 10; approved by the author)
+
+**Seen when written:** all validation results (steps 7 to 10); of the test period, only pooled day, onset and episode
+counts (step 4). Nothing below was changed because of a validation result.
+
+- **Models:** persistence, VIX and LHAR benchmarks; logistic on S, S+A, S+V, S+V+A; boosting on S+V+A.
+- **Procedure per test year, 2020 to 2026:** cutoffs from all rows up to 10 trading days before the year; settings
+  chosen by nested CV; refit; predict the year's calm days.
+- **Grids:** as extended by the edge rule on validation, and not extended again. C in {0.001, 0.01, 0.1, 1, 10} for
+  S+V+A and {0.01, 0.1, 1, 10, 100} for every other logistic; boosting depth in {2, 3, 4}, trees in
+  {25, 50, 100, 200, 400}, min leaf in {400, 200, 50}, learning rate 0.05.
+- **Comparisons and rule:** amendment 3. Headline: S+V+A vs S+V with the same-day VIX. The lagged-VIX comparisons are
+  repeated as a robustness check.
+- **Expectation for the test:** the headline fails the rule (the interval includes zero); S+V+A scores above the VIX
+  on pooled PR-AUC, but not clearly. With 139 onset days and 7 episodes, the intervals will be wider than on validation.

@@ -58,12 +58,13 @@ def weighted_pr_auc(y, p):
     return pr_auc
 
 
-def compare(candidate, reference):
-    """Candidate minus reference with 95% block-bootstrap intervals, and the three-part decision rule."""
+def compare(candidate, reference, r=HEADLINE_R):
+    """Candidate minus reference with 95% block-bootstrap intervals, and the three-part decision rule. `r` is
+    the cost ratio of the cost saving; the rule itself does not use the cost."""
     assert candidate.index.equals(reference.index) and (candidate.y == reference.y).all(), "different days or labels"
     y = candidate.y.to_numpy()
     f, g = weighted_pr_auc(y, candidate.p.to_numpy()), weighted_pr_auc(y, reference.p.to_numpy())
-    saving = (daily_cost(reference) - daily_cost(candidate)).to_numpy()
+    saving = (daily_cost(reference, r) - daily_cost(candidate, r)).to_numpy()
     draws = np.array([(f(w) - g(w), 100 * (w @ saving) / len(y)) for w in block_weights(len(y))])
     (pr_lo, cost_lo), (pr_hi, cost_hi) = np.nanpercentile(draws, [2.5, 97.5], axis=0)
     ones = np.ones(len(y))
