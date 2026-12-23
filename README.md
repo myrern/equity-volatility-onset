@@ -5,9 +5,14 @@ rise more after falls than after gains. This project tests whether that asymmetr
 downside share of variance) helps predict volatility onsets **beyond recent volatility and the VIX**, with logistic
 regression and gradient boosting against persistence, the LHAR model and the VIX alone.
 
-**Status (23 December 2026):** validation is finished and the design is locked. The test period (2020 to 2026) has not
-been used for any model. The design was written down before the results; see [`PLAN.md`](PLAN.md), including its dated
-amendments.
+**Status (23 December 2026):** finished, including the single run on the test period (2020 to 2026). The design was written
+down before the results; see [`PLAN.md`](PLAN.md), including its dated amendments.
+
+## Answer
+
+**Asymmetry adds no clear predictive gain beyond recent volatility and the VIX**, in validation or in the test period.
+**Without the VIX it does help on the test period**, though the same gain was not clear in validation. This fits the view
+that the VIX already contains most of that information. No model clearly beats the VIX alone.
 
 ## Method in brief
 
@@ -50,7 +55,39 @@ amendments.
 - **Disclosure:** the rule was changed from cost to PR-AUC before any model was run (amendment 3). The main comparison
   fails under both rules; "asymmetry on top of volatility" would have passed the original one.
 
-**Next:** one run on the test period with the locked design.
+## Test results (2020 to 2026, run once)
+
+Every model is retrained each year on all earlier data. 1,330 calm days, 139 onset days, 7 volatility episodes; six years
+have enough onset days for a yearly score.
+
+| Model | PR-AUC, yearly mean | PR-AUC, pooled | Cost per 100 days (r = 3) |
+|---|---|---|---|
+| No skill | 0.198 | 0.105 | |
+| Persistence | 0.240 | 0.159 | 34.7 |
+| LHAR | 0.370 | 0.312 | 26.2 |
+| VIX only | 0.392 | 0.322 | 25.9 |
+| Logistic: volatility | 0.279 | 0.226 | 31.7 |
+| Logistic: volatility + asymmetry | 0.382 | 0.284 | 28.2 |
+| Logistic: volatility + VIX | 0.376 | 0.318 | 27.8 |
+| Logistic: volatility + VIX + asymmetry | 0.413 | 0.344 | 26.4 |
+| Boosting: volatility + VIX + asymmetry | 0.402 | 0.330 | 26.2 |
+
+| Comparison | Pooled PR-AUC difference (95% interval) | Years better | Passes |
+|---|---|---|---|
+| **Asymmetry on top of volatility and the VIX** | 0.026 (-0.021 to 0.055) | 4 of 6 | no |
+| Asymmetry on top of volatility | 0.058 (0.011 to 0.140) | 6 of 6 | yes |
+| Full logistic vs the VIX alone | 0.022 (-0.037 to 0.074) | 3 of 6 | no |
+| Boosting vs logistic | -0.014 (-0.095 to 0.053) | 3 of 6 | no |
+
+- The validation finding that the full model beats the *previous day's* VIX did not hold up: 0.037 (-0.030 to 0.094).
+- At a 10% alert level the full model flagged 5 of 7 episodes, the same as the VIX alone. It flagged the COVID crash only
+  one day ahead, and every model missed the episode of November 2026.
+
+## Limitations
+
+- Few independent events: 22 episodes in validation and 7 in the test. A small gain from asymmetry could go undetected.
+- The test period is not blind: its crises are well known, although no model was run on it before the design was locked.
+- One market, daily data, and a cost ratio that is an assumption.
 
 ## Reproduce
 
