@@ -61,5 +61,6 @@ python -m src.data                  # public data (Yahoo Finance, FRED, Cboe) to
 python -m scripts.check_data        # data checks, writes data/processed/daily.parquet
 python -m scripts.describe_target   # target and episode statistics
 python -m scripts.run_benchmarks    # then run_logistic, run_boosting, run_robustness
+python -m scripts.run_test --rehearse   # checks the test code on validation years
 python -m pytest -q
 ```
