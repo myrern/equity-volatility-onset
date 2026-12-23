@@ -1,134 +1,74 @@
-"""Metrics: PR-AUC per year, expected cost of alerts, block bootstrap, and the pre-declared adoption rule.
+"""Metrics on calm days, the block bootstrap and the decision rule (PLAN.md §8, amendment 3).
 
-Copied from the author's earlier USD/NOK volatility study (fx-volatility-regime-forecasting); adapted to calm days and episodes in step 6.
+`oof` is always a frame from src.validation: one row per calm day with year, y, p, c_calm and deep_calm.
 """
 import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score, brier_score_loss
 
-SCORED_FROM = 2014       # earlier folds only supply history
-MIN_POSITIVES = 10       # a year is scored only if it has at least this many high-volatility days
-R_VALUES = [1, 2, 3, 4, 5, 10]
+from src.target import MIN_ONSETS
+
 HEADLINE_R = 3
+BLOCK, N_BOOT, SEED = 60, 10_000, 42
 
 
-def scored(oof):
-    return oof[oof.year >= SCORED_FROM]
+def yearly_pr_auc(oof):
+    """PR-AUC of each year with at least MIN_ONSETS onset days."""
+    return pd.Series({year: average_precision_score(g.y, g.p) for year, g in oof.groupby("year")
+                      if g.y.sum() >= MIN_ONSETS})
 
 
-def yearly_pr_auc(oof, col="p"):
-    """PR-AUC for each scored validation year that has enough high-volatility days."""
-    return pd.Series({yr: average_precision_score(g.y, g[col]) for yr, g in scored(oof).groupby("year")
-                      if g.y.sum() >= MIN_POSITIVES})
-
-
-def alert_cost(y, alert, r):
-    """Expected cost: a false alarm costs 1, a missed high-volatility day costs r."""
-    return ((alert == 1) & (y == 0)).sum() + r * ((alert == 0) & (y == 1)).sum()
-
-
-def best_cutoff(y, s, r):
-    """The cutoff on score s with the lowest cost, searched over the score's own quantiles (or 'never alert')."""
-    grid = np.r_[np.unique(np.quantile(s, np.linspace(0, 1, 401))), np.inf]
-    return grid[int(np.argmin([alert_cost(y, (s >= c).astype(int), r) for c in grid]))]
-
-
-def daily_cost(oof, col, r, cutoff="theory"):
-    """Cost of each scored day. cutoff='theory' alerts when p >= 1/(1+r); cutoff='tuned' picks, for each year,
-    the cheapest cutoff on the earlier years' predictions only (used for persistence, which has no probabilities)."""
-    parts = []
-    for yr in range(SCORED_FROM, int(oof.year.max()) + 1):
-        past, now = oof[oof.year < yr], oof[oof.year == yr]
-        c = best_cutoff(past.y.values, past[col].values, r) if cutoff == "tuned" else 1 / (1 + r)
-        alert = now[col].values >= c
-        y = now.y.values
-        parts.append(pd.Series(np.where(alert & (y == 0), 1.0, 0.0) + np.where(~alert & (y == 1), float(r), 0.0),
-                               index=now.index))
-    return pd.concat(parts)
-
-
-def cost_per_100(oof, col, r, cutoff="theory"):
-    return 100 * daily_cost(oof, col, r, cutoff).mean()
+def daily_cost(oof, r=HEADLINE_R):
+    """Cost of each day when alerting at p >= 1/(1+r): 1 for a false alarm, r for a missed onset day."""
+    alert = oof.p >= 1 / (1 + r)
+    return (alert & (oof.y == 0)) * 1.0 + (~alert & (oof.y == 1)) * float(r)
 
 
 def summary(oof):
-    """One row of headline numbers for a probability model."""
-    pr = yearly_pr_auc(oof)
-    v = scored(oof)
-    return {"PR-AUC mean": pr.mean(), "SE": pr.std(ddof=1) / np.sqrt(len(pr)),
-            "PR-AUC pooled": average_precision_score(v.y, v.p), "Brier": brier_score_loss(v.y, v.p),
-            f"cost r={HEADLINE_R}": cost_per_100(oof, "p", HEADLINE_R)}
+    """Headline numbers of one model."""
+    yearly, deep = yearly_pr_auc(oof), oof[oof.deep_calm]
+    return {"PR-AUC mean": yearly.mean(), "SE": yearly.sem(), "PR-AUC pooled": average_precision_score(oof.y, oof.p),
+            "PR-AUC deep calm": average_precision_score(deep.y, deep.p), "Brier": brier_score_loss(oof.y, oof.p),
+            f"cost per 100 days, r={HEADLINE_R}": 100 * daily_cost(oof).mean()}
 
 
-def cost_table(oofs):
-    """Cost per 100 days at each r. `oofs` maps a name to out-of-fold predictions (theory cutoff);
-    persistence (20-day vol, tuned cutoff) is added as the reference row."""
-    first = next(iter(oofs.values()))
-    rows = {"persistence (tuned cutoff)": {f"r={r}": cost_per_100(first, "persistence", r, "tuned") for r in R_VALUES}}
-    for name, oof in oofs.items():
-        rows[name] = {f"r={r}": cost_per_100(oof, "p", r) for r in R_VALUES}
-    return pd.DataFrame(rows).T
+def block_weights(n):
+    """Yield, for each bootstrap resample, how often each of the n days is drawn (moving blocks of BLOCK days, which
+    keep the dependence between neighbouring days)."""
+    rng = np.random.default_rng(SEED)
+    for _ in range(N_BOOT):
+        starts = rng.integers(0, n - BLOCK + 1, size=int(np.ceil(n / BLOCK)))
+        days = (starts[:, None] + np.arange(BLOCK)).ravel()[:n]
+        yield np.bincount(days, minlength=n)
 
 
-def one_se_choice(yearly, simplest_first):
-    """One-standard-error rule : the simplest setting whose mean PR-AUC is within one standard
-    error of the best. `yearly` maps setting -> per-year PR-AUC; `simplest_first` orders the settings."""
-    means = np.array([yearly[k].mean() for k in simplest_first])
-    top = int(np.argmax(means))
-    se = yearly[simplest_first[top]].std(ddof=1) / np.sqrt(len(yearly[simplest_first[top]]))
-    pick = int(np.argmax(means >= means[top] - se))          # first (simplest) setting within one SE of the best
-    return simplest_first[pick], simplest_first[top], se
+def weighted_pr_auc(y, p):
+    """Return f(weights) = PR-AUC with day weights. Same value as scikit-learn's average precision, but the sorting is
+    done once, which makes thousands of resamples cheap."""
+    order = np.argsort(-p, kind="stable")
+    y_sorted, p_sorted = y[order], p[order]
+    last_of_tie = np.flatnonzero(np.append(np.diff(p_sorted) != 0, True))
+
+    def pr_auc(weights):
+        w = weights[order]
+        hits, alerts = np.cumsum(w * y_sorted)[last_of_tie], np.cumsum(w)[last_of_tie]
+        precision = np.divide(hits, alerts, out=np.zeros(len(hits)), where=alerts > 0)
+        return np.sum(np.diff(hits, prepend=0) * precision) / hits[-1] if hits[-1] else np.nan
+
+    return pr_auc
 
 
-def paired_se_table(yearly, settings):
-    """Diagnostic added after the fact: for each setting, the mean per-year PR-AUC difference to the best setting
-    and its standard error. Years move together, so this SE is much smaller than the plain one-SE rule's."""
-    means = [yearly[k].mean() for k in settings]
-    best = yearly[settings[int(np.argmax(means))]]
-    rows = []
-    for k in settings:
-        d = yearly[k] - best
-        se = d.std(ddof=1) / np.sqrt(len(d))
-        rows.append({"setting": str(k), "mean PR-AUC": yearly[k].mean(), "diff to best": d.mean(), "paired SE": se,
-                     "within 1 paired SE": bool(d.mean() >= -se)})
-    return pd.DataFrame(rows).set_index("setting")
-
-
-def block_bootstrap_mean(d, block=60, n_boot=10_000, seed=42):
-    """Moving-block bootstrap of the mean of d (blocks keep the day-to-day dependence in the costs)."""
-    rng = np.random.default_rng(seed)
-    d = np.asarray(d)
-    n_blocks = int(np.ceil(len(d) / block))
-    starts = rng.integers(0, len(d) - block + 1, size=(n_boot, n_blocks))
-    idx = (starts[:, :, None] + np.arange(block)).reshape(n_boot, -1)[:, :len(d)]
-    return d[idx].mean(axis=1)
-
-
-def adoption_check(candidate, locked, r=HEADLINE_R):
-    """The adoption rule (PLAN.md section 8). A candidate replaces the locked model only if
-    (1) fold-mean and pooled PR-AUC are both higher, (2) it is cheaper at r with a 60-day block-bootstrap
-    interval of the saving that excludes zero, (3) it beats the locked model in more than half the scored years."""
-    pc, pl = yearly_pr_auc(candidate), yearly_pr_auc(locked)
-    sc, sl = summary(candidate), summary(locked)
-    saving = daily_cost(locked, "p", r) - daily_cost(candidate, "p", r)          # positive = candidate cheaper
-    lo, hi = np.percentile(100 * block_bootstrap_mean(saving.values), [2.5, 97.5])
-    wins = int((pc > pl).sum())
-    checks = {
-        "1. mean and pooled PR-AUC both higher": bool(sc["PR-AUC mean"] > sl["PR-AUC mean"] and sc["PR-AUC pooled"] > sl["PR-AUC pooled"]),
-        f"2. cheaper at r={r}, interval excludes 0": bool(lo > 0),
-        "3. better in more than half the years": bool(wins > len(pc) / 2),
-    }
-    detail = {"saving per 100 days": 100 * saving.mean(), "2.5%": lo, "97.5%": hi, "years better": f"{wins}/{len(pc)}"}
-    return checks, detail
-
-
-def adoption_report(candidates, locked, r=HEADLINE_R):
-    """Print the adoption rule for each candidate (name -> out-of-fold predictions) against the locked model."""
-    print(f"Adoption rule against the locked model (r={r}):\n")
-    for name, o in candidates.items():
-        checks, detail = adoption_check(o, locked, r)
-        print(name)
-        for k, v in checks.items():
-            print(f"   {'PASS' if v else 'fail'}  {k}")
-        print("   ", {k: v if isinstance(v, str) else round(float(v), 2) for k, v in detail.items()})
-        print(f"   -> {'ADOPT' if all(checks.values()) else 'keep the locked model'}\n")
+def compare(candidate, reference):
+    """Candidate minus reference with 95% block-bootstrap intervals, and the three-part decision rule."""
+    assert candidate.index.equals(reference.index) and (candidate.y == reference.y).all(), "different days or labels"
+    y = candidate.y.to_numpy()
+    f, g = weighted_pr_auc(y, candidate.p.to_numpy()), weighted_pr_auc(y, reference.p.to_numpy())
+    saving = (daily_cost(reference) - daily_cost(candidate)).to_numpy()
+    draws = np.array([(f(w) - g(w), 100 * (w @ saving) / len(y)) for w in block_weights(len(y))])
+    (pr_lo, cost_lo), (pr_hi, cost_hi) = np.nanpercentile(draws, [2.5, 97.5], axis=0)
+    ones = np.ones(len(y))
+    pooled, yearly = f(ones) - g(ones), yearly_pr_auc(candidate) - yearly_pr_auc(reference)
+    return {"pooled PR-AUC diff": pooled, "pooled 2.5%": pr_lo, "pooled 97.5%": pr_hi, "mean PR-AUC diff": yearly.mean(),
+            "years better": int((yearly > 0).sum()), "years": len(yearly),
+            "cost saving": 100 * saving.mean(), "cost 2.5%": cost_lo, "cost 97.5%": cost_hi,
+            "better": bool(pooled > 0 and yearly.mean() > 0 and pr_lo > 0 and (yearly > 0).mean() > 0.5)}

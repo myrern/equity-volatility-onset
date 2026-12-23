@@ -1,12 +1,10 @@
 """Step 3: data checks and the daily dataset (rules fixed in advance; no target, feature set or model is computed).
 
 Writes data/processed/daily.parquet (index OHLC and the VIX on the ^GSPC calendar), tables/data_checks.csv,
-tables/extreme_days.csv and tables/hl_quality_by_year.csv. Run from the repo root: .venv/bin/python scripts/check_data.py
+tables/extreme_days.csv and tables/hl_quality_by_year.csv. Run: python -m scripts.check_data
 """
-import sys
 from pathlib import Path
 
-sys.path.append(".")
 import numpy as np
 import pandas as pd
 

@@ -1,10 +1,12 @@
 """Data pull (PLAN.md section 2). Every series is public: Yahoo Finance, FRED and Cboe.
 
-Run `python -m src.data` to download every raw file to data/raw/, write data/manifest.json (pull date, rows, first and
-last date and sha256 of each file) and tables/data_coverage.csv. Nothing here looks at the target or at any result.
+`python -m src.data` downloads every series to data/raw/ and writes data/manifest.json (pull date, rows, dates and sha256
+of each file) and tables/data_coverage.csv. Existing raw files are kept unless --refresh is given, because a new pull can
+differ from the one the results were computed on.
 """
 import hashlib
 import json
+import sys
 from datetime import date
 from io import StringIO
 from pathlib import Path
@@ -17,16 +19,13 @@ START = "1990-01-01"
 RAW_DIR = Path("data/raw")
 MANIFEST = Path("data/manifest.json")
 
-INDEX = {"gspc": "^GSPC"}                                   # S&P 500 price index, OHLC as published
-FRED = {"vix": "VIXCLS"}
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
-CBOE = {"vix_cboe": "VIX"}                 # VIX from Cboe only to cross-check the FRED series
 CBOE_URL = "https://cdn.cboe.com/api/global/us_indices/daily_prices/{}_History.csv"
 
 
-def pull_yahoo(ticker: str, adjusted: bool = False) -> pd.DataFrame:
-    """Daily OHLC from Yahoo. The index pays no dividends, so it is kept as published (adjusted=False)."""
-    df = yf.download(ticker, start=START, progress=False, auto_adjust=adjusted)
+def pull_yahoo(ticker: str) -> pd.DataFrame:
+    """Daily OHLC from Yahoo, as published (^GSPC is a price index, so there is nothing to adjust)."""
+    df = yf.download(ticker, start=START, progress=False, auto_adjust=False)
     if df.empty:
         raise RuntimeError(f"Yahoo returned no data for {ticker}")
     df.columns = df.columns.get_level_values(0)
@@ -58,24 +57,23 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+SERIES = {                                                   # name: (source, code, pull function)
+    "gspc": ("Yahoo Finance", "^GSPC", pull_yahoo),
+    "vix": ("FRED", "VIXCLS", pull_fred),
+    "vix_cboe": ("Cboe", "VIX", pull_cboe),                  # only to cross-check FRED
+}
+
+
 def download_raw() -> dict:
-    """Download every series, save it under data/raw/ and return the manifest entries."""
+    """Download every series to data/raw/ and return the manifest entries."""
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     entries = {}
-
-    def save(name, frame, source, code):
-        path = RAW_DIR / f"{name}.parquet"
-        frame.to_parquet(path)
-        entries[name] = {"source": source, "code": code, "file": str(path), "rows": int(len(frame)),
-                         "first": str(frame.index.min().date()), "last": str(frame.index.max().date()),
+    for name, (source, code, pull) in SERIES.items():
+        path, data = RAW_DIR / f"{name}.parquet", pull(code)
+        pd.DataFrame(data).to_parquet(path)
+        entries[name] = {"source": source, "code": code, "file": str(path), "rows": len(data),
+                         "first": str(data.index.min().date()), "last": str(data.index.max().date()),
                          "sha256": sha256(path)}
-
-    for name, ticker in INDEX.items():
-        save(name, pull_yahoo(ticker, adjusted=False), "Yahoo Finance", ticker)
-    for name, series_id in FRED.items():
-        save(name, pull_fred(series_id).to_frame(), "FRED", series_id)
-    for name, symbol in CBOE.items():
-        save(name, pull_cboe(symbol).to_frame(), "Cboe", symbol)
     return entries
 
 
@@ -85,6 +83,8 @@ def load(name: str) -> pd.DataFrame:
 
 
 def main() -> None:
+    if any(RAW_DIR.glob("*.parquet")) and "--refresh" not in sys.argv:
+        sys.exit("data/raw/ already holds a pull. Use --refresh to replace it.")
     entries = download_raw()
     MANIFEST.write_text(json.dumps({"pulled": date.today().isoformat(), "files": entries}, indent=1))
     coverage = pd.DataFrame(entries).T[["source", "code", "rows", "first", "last"]]

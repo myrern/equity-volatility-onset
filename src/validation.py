@@ -1,40 +1,85 @@
-"""Purged expanding-window walk-forward validation.
+"""Purged expanding walk-forward on calm days, with nested hyperparameter selection (PLAN.md §6-7, amendments 2-3).
 
-Copied from the author's earlier USD/NOK volatility study (fx-volatility-regime-forecasting); adapted to calm days in step 6.
+A fold is a calendar year. Its training rows end H trading days before the year starts, so no training label sees the
+year being predicted. Cutoffs, scaling, hyperparameters and coefficients all come from the training rows.
 """
 import numpy as np
 import pandas as pd
+from sklearn.metrics import average_precision_score, brier_score_loss
+
+from src.target import H, MIN_ONSETS, cutoffs, onset_labels
+
+VALIDATION = range(1998, 2020)
+TEST_START = "2020-01-01"
+INNER_YEARS = 3          # inner validation years per outer fold
+FIRST_INNER_YEAR = 1992  # leaves at least two years of training data
 
 
-def forward_vol(close, horizon):
-    """Annualised realized volatility over the next `horizon` trading days (the target before thresholding)."""
-    r = np.log(close).diff()
-    return np.sqrt(252 / horizon * (r**2).rolling(horizon).sum().shift(-horizon))
+def year_fold(index, year, end=None):
+    """(year, train_rows, val_rows). `end` is a date whose returns no validation label may use."""
+    start, stop = index.searchsorted([pd.Timestamp(year, 1, 1), pd.Timestamp(year + 1, 1, 1)])
+    if end is not None:
+        stop = min(stop, index.searchsorted(pd.Timestamp(end)) - H)
+    return year, np.arange(start - H), np.arange(start, stop)
 
 
-def purged_folds(index, years, horizon, test_start):
-    """Yield (year, train_rows, validation_rows). Training stops `horizon` rows before the validation year,
-    because the label at day t looks `horizon` days ahead. Nothing from `test_start` onward is ever used."""
-    for yr in years:
-        val_start = index.searchsorted(pd.Timestamp(f"{yr}-01-01"))
-        val_end = min(index.searchsorted(pd.Timestamp(f"{yr + 1}-01-01")), test_start - horizon)
-        train_rows = np.arange(0, val_start - horizon)
-        val_rows = np.arange(val_start, val_end)
-        assert train_rows[-1] + horizon < val_rows[0], "training labels reach into the validation year"
-        yield yr, train_rows, val_rows
+def validation_folds(index):
+    return [year_fold(index, year, end=TEST_START) for year in VALIDATION]
 
 
-def walk_forward_oof(X, make_model, fwd_vol, folds, persistence, quantile=0.80):
-    """Out-of-fold probabilities. In every fold the high-volatility cutoff is the `quantile` of forward
-    volatility in that fold's training rows only, and the model is refitted from scratch."""
+def inner_folds(X, fwd, outer_year):
+    """The INNER_YEARS latest years before `outer_year` with at least MIN_ONSETS onset days. No inner label uses returns
+    from the outer year."""
+    chosen = []
+    for year in range(outer_year - 1, FIRST_INNER_YEAR - 1, -1):
+        fold = year_fold(X.index, year, end=f"{outer_year}-01-01")
+        _, train_rows, val_rows = fold
+        y = onset_labels(X["vol_20d"], fwd, *cutoffs(X["vol_20d"], fwd, train_rows))
+        if y.iloc[val_rows].sum() >= MIN_ONSETS:
+            chosen.append(fold)
+        if len(chosen) == INNER_YEARS:
+            break
+    if not chosen:
+        raise ValueError(f"no inner year with {MIN_ONSETS} onset days before {outer_year}")
+    return chosen
+
+
+def walk_forward(X, fwd, columns, make_model, folds):
+    """Out-of-fold predictions: one row per calm day with a known label. `X` holds every feature and `columns` the ones
+    the model uses, so all models share the same rows."""
+    vol20, complete = X["vol_20d"], X.notna().all(axis=1)
     parts = []
-    for yr, train_rows, val_rows in folds:
-        cutoff = fwd_vol.iloc[train_rows].quantile(quantile)
-        y = (fwd_vol >= cutoff).astype(float).where(fwd_vol.notna())
-        usable = X.iloc[train_rows].notna().all(axis=1) & y.iloc[train_rows].notna()
-        model = make_model().fit(X.iloc[train_rows][usable], y.iloc[train_rows][usable])
-        parts.append(pd.DataFrame({"year": yr, "y": y.iloc[val_rows].values,
-                                   "p": model.predict_proba(X.iloc[val_rows])[:, 1],
-                                   "persistence": persistence.iloc[val_rows].values},
-                                  index=X.index[val_rows]))
+    for year, train_rows, val_rows in folds:
+        c_calm, c_high = cutoffs(vol20, fwd, train_rows)
+        y = onset_labels(vol20, fwd, c_calm, c_high)
+        usable = (y.notna() & complete).to_numpy()
+        train, val = train_rows[usable[train_rows]], val_rows[usable[val_rows]]
+        model = make_model(columns).fit(X[columns].iloc[train], y.iloc[train])
+        parts.append(pd.DataFrame({"year": year, "y": y.iloc[val],
+                                   "p": model.predict_proba(X[columns].iloc[val])[:, 1], "c_calm": c_calm,
+                                   "deep_calm": vol20.iloc[val] < vol20.iloc[train_rows].median()}))
     return pd.concat(parts)
+
+
+def inner_score(oof):
+    """(mean yearly PR-AUC, minus mean yearly Brier score). Tuples compare left to right, so Brier only breaks ties;
+    rounding stops floating-point noise from deciding."""
+    years = [g for _, g in oof.groupby("year")]
+    return (round(np.mean([average_precision_score(g.y, g.p) for g in years]), 10),
+            -np.mean([brier_score_loss(g.y, g.p) for g in years]))
+
+
+def nested_walk_forward(X, fwd, columns, make_model, grid, folds):
+    """Walk-forward in which each fold picks its own setting on inner folds and refits it on all its training rows.
+    Returns the out-of-fold predictions and {year: chosen setting}."""
+    parts, chosen = [], {}
+    for fold in folds:
+        inner = inner_folds(X, fwd, fold[0])
+
+        def score(setting):
+            return inner_score(walk_forward(X, fwd, columns, lambda cols: make_model(cols, **setting), inner))
+
+        best = max(grid, key=score)                          # the first setting in grid order wins an exact tie
+        chosen[fold[0]] = best
+        parts.append(walk_forward(X, fwd, columns, lambda cols: make_model(cols, **best), [fold]))
+    return pd.concat(parts), chosen

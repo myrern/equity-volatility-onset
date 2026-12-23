@@ -1,42 +1,38 @@
-"""Target definitions (PLAN.md section 3): realized and forward volatility, per-fold cutoffs, calm days, onset labels
-and episodes. Cutoffs always come from a fold's training rows only."""
+"""Target definitions (PLAN.md §3): realized and forward volatility, calm days, onset labels and episodes.
+
+The cutoffs c_calm and c_high always come from a fold's training rows.
+"""
 import numpy as np
-import pandas as pd
 
-from src.validation import forward_vol
-
-H = 10            # forward horizon in trading days (also the purge)
+H = 10            # forward horizon in trading days, also the purge
 WINDOW = 20       # realized-volatility window
-QUANTILE = 0.80   # cutoff percentile for both c_calm and c_high
-CALM_RUN = 20     # an episode needs this many calm days in a row before it
+QUANTILE = 0.80   # percentile that defines both cutoffs
+CALM_RUN = 20     # calm days in a row required before an episode
+MIN_ONSETS = 10   # a year needs this many onset days for its PR-AUC to be used
 
 
 def realized_vol(close, window=WINDOW):
-    """Annualised realized volatility over the last `window` days, known at the close of t."""
+    """Annualised volatility over the last `window` days, known at the close of t."""
     r = np.log(close).diff()
     return np.sqrt(252 * (r**2).rolling(window).mean())
 
 
-def train_rows_for_year(index, year, horizon=H):
-    """Training rows for the fold that predicts `year`: everything up to `horizon` trading days before 1 January,
-    so every training label's forward window ends before the year starts."""
-    start = index.searchsorted(pd.Timestamp(f"{year}-01-01"))
-    return np.arange(0, start - horizon)
+def forward_vol(close):
+    """Annualised volatility over days t+1 to t+H; NaN for the last H days."""
+    return realized_vol(close, H).shift(-H)
 
 
-def cutoffs(vol20, fwd, train_rows, q=QUANTILE):
-    """(c_calm, c_high): the q-th percentiles of 20-day and forward volatility over the training rows."""
-    return float(vol20.iloc[train_rows].quantile(q)), float(fwd.iloc[train_rows].quantile(q))
+def cutoffs(vol20, fwd, train_rows):
+    """(c_calm, c_high) from the training rows."""
+    return vol20.iloc[train_rows].quantile(QUANTILE), fwd.iloc[train_rows].quantile(QUANTILE)
 
 
 def onset_labels(vol20, fwd, c_calm, c_high):
-    """1/0 onset label on calm days (vol20 < c_calm) whose forward volatility is known; NaN on every other day."""
-    calm = vol20 < c_calm
-    return (fwd >= c_high).astype(float).where(calm & fwd.notna())
+    """1 or 0 on calm days with a known future; NaN on all other days."""
+    return (fwd >= c_high).astype(float).where((vol20 < c_calm) & fwd.notna())
 
 
-def episode_starts(vol20, c_calm, run=CALM_RUN):
-    """True on a day where vol20 reaches c_calm after at least `run` consecutive days below it."""
-    below = (vol20 < c_calm).astype(float)
-    calm_before = below.shift(1).rolling(run).sum() == run
-    return (vol20 >= c_calm) & calm_before
+def episode_starts(vol20, c_calm):
+    """True on days where vol20 reaches c_calm after at least CALM_RUN calm days in a row."""
+    calm_days_before = (vol20 < c_calm).astype(int).shift(1).rolling(CALM_RUN).sum()
+    return (vol20 >= c_calm) & (calm_days_before == CALM_RUN)

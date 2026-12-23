@@ -218,3 +218,83 @@ work, where breadth diluted the main result). This amendment overrides the secti
 - **Data (§2):** only `^GSPC` OHLC and the VIX are used. The Cboe VIX is kept only to cross-check the FRED series in step
   3. SPY, the sector ETFs, VIX3M, VIX9D and the event calendar are removed from the pull.
 - **Expectations (§10):** unchanged for the parts that remain.
+
+### Amendment 2 (2026-12-17): fold details needed to implement §5, §6 and §8
+
+**Seen when made:** the step 3 data checks and the step 4 descriptive target statistics (per-year onset counts in
+validation, pooled counts for the test period). No feature, model or benchmark result. These fill gaps in the plan;
+they do not change any question, model, feature or metric.
+
+- **Lead-in folds 1995-1997.** These are predicted exactly like validation folds but never scored. They exist only so
+  that the first validation year has earlier out-of-fold scores for the persistence cutoff (§5) and the top-10%
+  alert threshold (§8). Without them, neither is defined for 1998.
+- **Inner folds for nested CV (§6).** The inner validation years are the **three most recent years before the outer
+  year that have at least 10 onset days** under their own inner-fold cutoffs. The original rule was simply the last
+  three years, but step 4 showed runs of years with no onset days (2004-2006, 2012-2014), where PR-AUC is undefined.
+  - Inner years start no earlier than 1992, so every inner fold has at least two years of training data.
+  - Inner label windows are clamped to end before the outer training rows end (same purge).
+  - If fewer than three such years exist, all that exist are used.
+  - If none exist, the default setting is used: logistic C = 1; boosting learning rate 0.1, depth 3, min leaf 200.
+  - The selection score is the mean PR-AUC over the inner years. Ties are broken by the lower mean inner Brier score,
+    then by grid order (C ascending; learning rate ascending, then depth ascending, then min leaf descending). The
+    Brier tie-break matters for set P: with one feature every C ranks the days identically, so PR-AUC cannot choose,
+    while C still changes the probabilities and therefore the cost.
+- **Bootstrap (§8):** the 60-day blocks run over the scored calm days in date order.
+- **Episodes (§3):** the 10-day detection window and the lead are counted in trading days. The window holds only calm
+  days by construction, since an episode needs 20 calm days before it.
+
+### Amendment 3 (2026-12-23): design review
+
+**Seen when made:** the step 3 and 4 outputs, plus three descriptive checks on the validation period (size of the
+volatility jump on onset days, onset counts in the boosting hold-outs, and episode detection by random alerts). No
+model or benchmark has been run on real data. Where this amendment differs from the sections above, it applies.
+
+**1. Feature sets are regrouped so that one comparison isolates asymmetry.** Set V differed from the VIX logistic by
+asymmetry *and* by volatility features, and set L mixed signed features with symmetric ones (vol_ratio,
+parkinson_20d). A gain could not have been attributed to asymmetry. The features themselves are unchanged:
+
+| Block | Features |
+|---|---|
+| **S** symmetric volatility | vol_20d, vol_ratio, parkinson_20d |
+| **A** asymmetry | ret_1d, ret_5d, ret_20d, worst_20d, drawdown_60d, down_share_20d |
+| **V** market | vix, vrp |
+
+**2. Models.** Logistic regression on S, S+A, S+V and S+V+A, and HistGradientBoosting on S+V+A. Benchmarks:
+persistence (logistic on vol_20d), VIX (logistic on vix) and LHAR. Persistence as a logistic ranks days exactly as raw
+vol_20d does within a year, but gives probabilities, so every model is scored the same way. This makes tuned
+persistence cutoffs and the lead-in folds (amendment 2) unnecessary; both are removed.
+
+**3. Comparisons.** One is confirmatory; the other three are supporting.
+
+| | Comparison | Question |
+|---|---|---|
+| **Headline** | **S+V+A vs S+V** (logistic) | Does asymmetry add anything beyond volatility and the VIX? |
+| Supporting | S+A vs S (logistic) | Does asymmetry help when the VIX is not available? |
+| Supporting | S+V+A vs VIX (logistic) | Does the full model beat the market's forecast alone? |
+| Supporting | boosting vs logistic, both on S+V+A | Do nonlinearities matter? |
+
+**4. Decision rule**, replacing the adoption rule in §8. The candidate is better if (1) its mean yearly and pooled
+PR-AUC are both higher, (2) the 95% block-bootstrap interval of the pooled PR-AUC difference excludes zero, and (3) its
+PR-AUC is higher in more than half of the scored years. Criterion 2 previously tested the cost at r = 3, a secondary
+metric that rests on an illustrative cost ratio. Cost is still reported. The test period reports every model and the
+same four comparisons; nothing is selected on it.
+
+**5. Boosting tree count is chosen by the nested CV, not by early stopping.** The early-stopping hold-out (last 20% of
+the training rows) contains 0 onset days for the 2007 fold and 2 for 2006. New grid: learning rate 0.05, trees in
+{50, 100, 200, 400}, depth in {2, 3}, min leaf in {50, 200}. The edge rule is unchanged (trees x 2 or / 2).
+
+**6. Episode detection.** Every model now alerts on exactly the same number of days: its 10% highest-scored calm days
+over the evaluated period. Thresholds from earlier years would have given each model a different number of alerts.
+This makes it an evaluation device, like a PR curve, not a real-time rule. A chance level is reported beside it: the
+mean detection rate when the model's own alert series is shifted in time by every possible number of days, which keeps
+its clustering. It is needed because random alerts on 10% of days detect 15% to 66% of the 22 episodes, depending on
+how clustered they are.
+
+**7. Deep-calm check (secondary).** Pooled PR-AUC is also reported for days with vol_20d below the training median.
+About half of the onset days start within 20% of c_calm; this shows whether the result also holds far from the cutoff.
+
+**8. Correction.** The step 4 script labelled the last 10 trading days of 2019 with January 2020 returns. Validation
+now stops 10 days before the test period, as §7 intends.
+
+**Expectations:** S+A beats S modestly. S+V+A vs S+V is close to zero and probably fails the rule. Boosting does not
+beat the logistic.
