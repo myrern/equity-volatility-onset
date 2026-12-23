@@ -14,6 +14,8 @@ down before the results; see [`PLAN.md`](PLAN.md), including its dated amendment
 **Without the VIX it does help on the test period**, though the same gain was not clear in validation. This fits the view
 that the VIX already contains most of that information. No model clearly beats the VIX alone.
 
+![Differences in pooled PR-AUC with 95% intervals, validation and test](figures/comparisons.png)
+
 ## Method in brief
 
 - **Data:** S&P 500 daily prices and the VIX, 1990 to 2026.
@@ -83,6 +85,11 @@ have enough onset days for a yearly score.
 - At a 10% alert level the full model flagged 5 of 7 episodes, the same as the VIX alone. It flagged the COVID crash only
   one day ahead, and every model missed the episode of November 2026.
 
+![Volatility, predicted probability and alerts over the test period](figures/test_timeline.png)
+
+Alerts mark the 10% highest-scored calm days of the whole test period, so this shows how well the model ranks days. It is
+not a rule that could have been followed in real time.
+
 ## Limitations
 
 - Few independent events: 22 episodes in validation and 7 in the test. A small gain from asymmetry could go undetected.
@@ -98,6 +105,10 @@ python -m src.data                  # public data (Yahoo Finance, FRED, Cboe) to
 python -m scripts.check_data        # data checks, writes data/processed/daily.parquet
 python -m scripts.describe_target   # target and episode statistics
 python -m scripts.run_benchmarks    # then run_logistic, run_boosting, run_robustness
-python -m scripts.run_test --rehearse   # checks the test code on validation years
 python -m pytest -q
 ```
+
+The test results in `tables/test_*.csv` come from one run, and `scripts/run_test.py` refuses to repeat it or to run on any
+data file other than the original. The market data is not redistributed, so a fresh download can differ slightly from the
+one used here (`data/manifest.json`). To run the test procedure on your own download, change `DATA_SHA256` in the script and
+remove `tables/test_models.csv`; `python -m scripts.make_figures` then redraws the figures.
