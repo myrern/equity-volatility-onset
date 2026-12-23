@@ -17,7 +17,7 @@ def test_lhar_ignores_labels_after_training_and_reuses_the_template_days(daily):
     template = walk_forward(X, fwd, ["vix"], logistic_model, folds)
     oof = lhar_walk_forward(daily, fwd, folds, template)
     future = fwd.copy()
-    future.iloc[folds[0][2][0]:] *= 5
+    future.iloc[folds[0].val_rows[0]:] *= 5
     np.testing.assert_array_equal(oof.p, lhar_walk_forward(daily, future, folds, template).p)
     pd.testing.assert_frame_equal(oof.drop(columns="p"), template.drop(columns="p"))
     assert oof.p.between(0, 1).all()

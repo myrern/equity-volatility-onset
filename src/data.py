@@ -1,8 +1,8 @@
 """Data pull (PLAN.md section 2). Every series is public: Yahoo Finance, FRED and Cboe.
 
-`python -m src.data` downloads every series to data/raw/ and writes data/manifest.json (pull date, rows, dates and sha256
-of each file) and tables/data_coverage.csv. Existing raw files are kept unless --refresh is given, because a new pull can
-differ from the one the results were computed on.
+`python -m src.data` downloads every series to data/raw/ and writes data/manifest.json (pull date, rows, dates and
+sha256 of each file) and tables/data_coverage.csv. Existing raw files are kept unless --refresh is given, because a new
+pull can differ from the one the results were computed on.
 """
 import hashlib
 import json
@@ -49,7 +49,8 @@ def pull_cboe(symbol: str) -> pd.Series:
     resp = requests.get(CBOE_URL.format(symbol), timeout=60)
     resp.raise_for_status()
     df = pd.read_csv(StringIO(resp.text))
-    s = pd.Series(df["CLOSE"].astype(float).values, index=pd.to_datetime(df["DATE"], format="%m/%d/%Y").rename("date"))
+    index = pd.to_datetime(df["DATE"], format="%m/%d/%Y").rename("date")
+    s = pd.Series(df["CLOSE"].astype(float).to_numpy(), index=index)
     return s[s.index >= START].dropna().rename("close")
 
 
@@ -88,7 +89,6 @@ def main() -> None:
     entries = download_raw()
     MANIFEST.write_text(json.dumps({"pulled": date.today().isoformat(), "files": entries}, indent=1))
     coverage = pd.DataFrame(entries).T[["source", "code", "rows", "first", "last"]]
-    Path("tables").mkdir(exist_ok=True)
     coverage.to_csv("tables/data_coverage.csv")
     print(coverage.to_string())
 

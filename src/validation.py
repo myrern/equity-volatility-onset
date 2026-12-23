@@ -3,11 +3,13 @@
 A fold is a calendar year. Its training rows end H trading days before the year starts, so no training label sees the
 year being predicted. Cutoffs, scaling, hyperparameters and coefficients all come from the training rows.
 """
+from typing import NamedTuple
+
 import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score, brier_score_loss
 
-from src.target import H, MIN_ONSETS, cutoffs, onset_labels
+from src.target import MIN_ONSETS, H, cutoffs, onset_labels
 
 VALIDATION = range(1998, 2020)
 TEST_START = "2020-01-01"
@@ -15,12 +17,18 @@ INNER_YEARS = 3          # inner validation years per outer fold
 FIRST_INNER_YEAR = 1992  # leaves at least two years of training data
 
 
+class Fold(NamedTuple):
+    year: int
+    train_rows: np.ndarray
+    val_rows: np.ndarray
+
+
 def year_fold(index, year, end=None):
-    """(year, train_rows, val_rows). `end` is a date whose returns no validation label may use."""
+    """The fold that predicts `year`. No validation label uses returns from the date `end` onward."""
     start, stop = index.searchsorted([pd.Timestamp(year, 1, 1), pd.Timestamp(year + 1, 1, 1)])
     if end is not None:
         stop = min(stop, index.searchsorted(pd.Timestamp(end)) - H)
-    return year, np.arange(start - H), np.arange(start, stop)
+    return Fold(year, np.arange(start - H), np.arange(start, stop))
 
 
 def validation_folds(index):
@@ -33,9 +41,8 @@ def inner_folds(X, fwd, outer_year):
     chosen = []
     for year in range(outer_year - 1, FIRST_INNER_YEAR - 1, -1):
         fold = year_fold(X.index, year, end=f"{outer_year}-01-01")
-        _, train_rows, val_rows = fold
-        y = onset_labels(X["vol_20d"], fwd, *cutoffs(X["vol_20d"], fwd, train_rows))
-        if y.iloc[val_rows].sum() >= MIN_ONSETS:
+        y = onset_labels(X["vol_20d"], fwd, *cutoffs(X["vol_20d"], fwd, fold.train_rows))
+        if y.iloc[fold.val_rows].sum() >= MIN_ONSETS:
             chosen.append(fold)
         if len(chosen) == INNER_YEARS:
             break
@@ -74,12 +81,12 @@ def nested_walk_forward(X, fwd, columns, make_model, grid, folds):
     Returns the out-of-fold predictions and {year: chosen setting}."""
     parts, chosen = [], {}
     for fold in folds:
-        inner = inner_folds(X, fwd, fold[0])
+        inner = inner_folds(X, fwd, fold.year)
 
         def score(setting):
             return inner_score(walk_forward(X, fwd, columns, lambda cols: make_model(cols, **setting), inner))
 
         best = max(grid, key=score)                          # the first setting in grid order wins an exact tie
-        chosen[fold[0]] = best
+        chosen[fold.year] = best
         parts.append(walk_forward(X, fwd, columns, lambda cols: make_model(cols, **best), [fold]))
     return pd.concat(parts), chosen

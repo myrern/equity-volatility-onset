@@ -59,17 +59,22 @@ def weighted_pr_auc(y, p):
 
 
 def compare(candidate, reference, r=HEADLINE_R):
-    """Candidate minus reference with 95% block-bootstrap intervals, and the three-part decision rule. `r` is
-    the cost ratio of the cost saving; the rule itself does not use the cost."""
+    """Candidate minus reference with 95% block-bootstrap intervals, and the three-part decision rule. `r` is the cost
+    ratio of the cost saving; the rule itself does not use the cost."""
     assert candidate.index.equals(reference.index) and (candidate.y == reference.y).all(), "different days or labels"
-    y = candidate.y.to_numpy()
-    f, g = weighted_pr_auc(y, candidate.p.to_numpy()), weighted_pr_auc(y, reference.p.to_numpy())
+    y, all_days = candidate.y.to_numpy(), np.ones(len(candidate))
+    pr_auc_candidate = weighted_pr_auc(y, candidate.p.to_numpy())
+    pr_auc_reference = weighted_pr_auc(y, reference.p.to_numpy())
     saving = (daily_cost(reference, r) - daily_cost(candidate, r)).to_numpy()
-    draws = np.array([(f(w) - g(w), 100 * (w @ saving) / len(y)) for w in block_weights(len(y))])
-    (pr_lo, cost_lo), (pr_hi, cost_hi) = np.nanpercentile(draws, [2.5, 97.5], axis=0)
-    ones = np.ones(len(y))
-    pooled, yearly = f(ones) - g(ones), yearly_pr_auc(candidate) - yearly_pr_auc(reference)
-    return {"pooled PR-AUC diff": pooled, "pooled 2.5%": pr_lo, "pooled 97.5%": pr_hi, "mean PR-AUC diff": yearly.mean(),
-            "years better": int((yearly > 0).sum()), "years": len(yearly),
-            "cost saving": 100 * saving.mean(), "cost 2.5%": cost_lo, "cost 97.5%": cost_hi,
-            "better": bool(pooled > 0 and yearly.mean() > 0 and pr_lo > 0 and (yearly > 0).mean() > 0.5)}
+
+    def differences(weights):
+        return pr_auc_candidate(weights) - pr_auc_reference(weights), 100 * (weights @ saving) / len(y)
+
+    draws = [differences(weights) for weights in block_weights(len(y))]
+    (pr_low, cost_low), (pr_high, cost_high) = np.nanpercentile(draws, [2.5, 97.5], axis=0)
+    pooled, cost_saving = differences(all_days)
+    yearly = yearly_pr_auc(candidate) - yearly_pr_auc(reference)
+    better = pooled > 0 and yearly.mean() > 0 and pr_low > 0 and (yearly > 0).mean() > 0.5
+    return {"pooled PR-AUC diff": pooled, "pooled 2.5%": pr_low, "pooled 97.5%": pr_high,
+            "mean PR-AUC diff": yearly.mean(), "years better": int((yearly > 0).sum()), "years": len(yearly),
+            "cost saving": cost_saving, "cost 2.5%": cost_low, "cost 97.5%": cost_high, "better": bool(better)}

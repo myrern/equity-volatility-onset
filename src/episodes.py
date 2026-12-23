@@ -1,5 +1,5 @@
-"""Episode detection (PLAN.md §3, amendment 3): was there an alert in the H trading days before each volatility episode,
-how early, and how often would the same alerts have hit by chance?"""
+"""Episode detection (PLAN.md §3, amendment 3): was there an alert in the H trading days before each volatility
+episode, how early, and how often would the same alerts have hit by chance?"""
 import numpy as np
 import pandas as pd
 
@@ -50,7 +50,10 @@ def episode_summary(oof, vol20):
     for share in ALERT_SHARES:
         alerts = top_alerts(oof, share)
         table = episode_table(oof, vol20, alerts)
-        out |= {f"detected ({share:.0%})": table.detected.mean(), f"chance ({share:.0%})": chance_detection(oof, vol20, alerts),
-                f"median lead ({share:.0%})": table.lead.median(),
-                f"false alarms per year ({share:.0%})": (alerts & (oof.y == 0)).sum() / oof.year.nunique()}
+        out |= {
+            f"detected ({share:.0%})": table.detected.mean(),
+            f"chance ({share:.0%})": chance_detection(oof, vol20, alerts),
+            f"median lead ({share:.0%})": table.lead.median(),
+            f"false alarms per year ({share:.0%})": (alerts & (oof.y == 0)).sum() / oof.year.nunique(),
+        }
     return out

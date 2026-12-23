@@ -96,6 +96,30 @@ not a rule that could have been followed in real time.
 - The test period is not blind: its crises are well known, although no model was run on it before the design was locked.
 - One market, daily data, and a cost ratio that is an assumption.
 
+## Names used in the code and tables
+
+| Name | Features |
+|---|---|
+| S | Volatility: 20-day volatility, 5-day / 20-day ratio, high-low range volatility |
+| V | Market: the VIX, and implied minus realized variance |
+| A | Asymmetry: returns over 1, 5 and 20 days, worst day of 20, drawdown from the 60-day high, downside share of variance |
+
+`S+V+A` uses all three. The main comparison is `S+V+A vs S+V`. `r` is the cost of a missed onset relative to a false alarm.
+
+## Project layout
+
+| Path | Content |
+|---|---|
+| `PLAN.md` | The design written before the results, and its amendments. The final version is under "Locked design" |
+| `src/target.py`, `src/features.py` | Calm days, onset labels and episodes; the features |
+| `src/validation.py` | Yearly walk-forward with a 10-day gap and nested tuning |
+| `src/models.py`, `src/benchmarks.py` | Logistic regression and boosting; LHAR |
+| `src/evaluation.py`, `src/episodes.py` | Metrics, bootstrap intervals and the decision rule; episode detection |
+| `src/data.py`, `src/report.py` | Data download; what the scripts share |
+| `scripts/` | One script per step, in the order below |
+| `tests/` | Look-ahead and scoring tests on synthetic data |
+| `tables/`, `figures/` | Every result |
+
 ## Reproduce
 
 ```bash
@@ -104,7 +128,10 @@ pip install -r requirements.txt
 python -m src.data                  # public data (Yahoo Finance, FRED, Cboe) to data/raw/
 python -m scripts.check_data        # data checks, writes data/processed/daily.parquet
 python -m scripts.describe_target   # target and episode statistics
-python -m scripts.run_benchmarks    # then run_logistic, run_boosting, run_robustness
+python -m scripts.run_benchmarks    # persistence, VIX, LHAR
+python -m scripts.run_logistic      # the main comparison
+python -m scripts.run_boosting
+python -m scripts.run_robustness
 python -m pytest -q
 ```
 

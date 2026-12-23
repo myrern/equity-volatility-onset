@@ -2,7 +2,7 @@
 
 **Status: FINAL 2026-12-23.** Approved and frozen on 2026-12-15, before any target, feature or model result existed.
 Later changes are the dated amendments at the bottom, each stating which results had been seen; they override the text
-above them. The design was locked on 2026-12-23, after validation and before the test run. The test script refuses to run
+above them. **To read only the design that was run, see amendment 3 and "Locked design".** The design was locked on 2026-12-23, after validation and before the test run. The test script refuses to run
 without this status line.
 
 ## 1. Question
@@ -318,6 +318,8 @@ VIX and LHAR already detect 95% and 100% of the episodes, so the measure cannot 
 also reported at 5%. The 10% level stays, and the headline comparison and decision rule do not use episode detection.
 
 ## Locked design (2026-12-23, after step 10; approved by the author)
+
+The test script named in §7 is `scripts/run_test.py`.
 
 **Seen when written:** all validation results (steps 7 to 10); of the test period, only pooled day, onset and episode
 counts (step 4). Nothing below was changed because of a validation result.

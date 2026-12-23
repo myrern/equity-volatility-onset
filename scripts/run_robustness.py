@@ -2,43 +2,56 @@
 import pandas as pd
 from joblib import Parallel, delayed
 
-from src.evaluation import compare, daily_cost
+from src.evaluation import compare
 from src.models import LOGISTIC_SPACE, logistic_model
-from src.report import load_data, results_table, tuned_model
+from src.report import (
+    COMPARISONS,
+    COST_RATIOS,
+    comparison_table,
+    cost_table,
+    load_data,
+    load_predictions,
+    results_table,
+    show,
+    tune_with_edge_rule,
+)
 from src.validation import validation_folds
 
-R_VALUES = (1, 2, 3, 5, 10)
-BINS = [0, 0.05, 0.1, 0.2, 0.3, 0.5, 1]
+PROBABILITY_BINS = [0, 0.05, 0.1, 0.2, 0.3, 0.5, 1]
 
-oofs = {}
-for step in ("benchmarks", "logistic"):
-    saved = pd.read_parquet(f"data/processed/oof_{step}.parquet")
-    oofs |= {name: saved.loc[name] for name in saved.index.unique("model")}
-oofs["boosting S+V+A"] = pd.read_parquet("data/processed/oof_boosting.parquet")
-COMPARISONS = [("S+V+A", "S+V"), ("S+A", "S"), ("S+V+A", "VIX"), ("boosting S+V+A", "S+V+A")]
 
-# 1. the VIX of the previous day
-_, X, fwd = load_data(vix_lag=1)
-lagged = {name: tuned_model(X, fwd, name, validation_folds(X.index), logistic_model, LOGISTIC_SPACE)[0]
-          for name in ("VIX", "S+V", "S+V+A")}
-lag_table = results_table(lagged, X["vol_20d"])
-lag_compared = pd.DataFrame({f"{a} vs {b}": compare(lagged[a], lagged[b]) for a, b in COMPARISONS if {a, b} <= set(lagged)}).T
+def previous_day_vix():
+    """The models that use the VIX, retuned with the VIX of the day before."""
+    _, X, fwd = load_data(vix_lag=1)
+    folds = validation_folds(X.index)
+    oofs = {name: tune_with_edge_rule(X, fwd, name, folds, logistic_model, LOGISTIC_SPACE)[0]
+            for name in ("VIX", "S+V", "S+V+A")}
+    return results_table(oofs, X["vol_20d"]), comparison_table(oofs)
 
-# 2. the cost ratio
-costs = pd.DataFrame({name: {r: 100 * daily_cost(oof, r).mean() for r in R_VALUES} for name, oof in oofs.items()}).T
-jobs = [(a, b, r) for a, b in COMPARISONS for r in R_VALUES]
-results = Parallel(n_jobs=-2)(delayed(compare)(oofs[a], oofs[b], r) for a, b, r in jobs)
-savings = pd.DataFrame([{"comparison": f"{a} vs {b}", "r": r, **{k: v for k, v in res.items() if k.startswith("cost")}}
-                        for (a, b, r), res in zip(jobs, results)])
 
-# 3. calibration
-calibration = pd.concat({name: oof.groupby(pd.cut(oof.p, BINS, include_lowest=True), observed=True)
-                         .agg(days=("y", "size"), predicted=("p", "mean"), actual=("y", "mean"))
-                         for name, oof in oofs.items() if name in ("VIX", "S+V", "S+V+A")}, names=["model", "p bin"])
+def cost_savings(oofs):
+    """The cost saving of every planned comparison, with its interval, at every cost ratio."""
+    jobs = [(a, b, r) for a, b in COMPARISONS for r in COST_RATIOS]
+    results = Parallel(n_jobs=-2)(delayed(compare)(oofs[a], oofs[b], r) for a, b, r in jobs)
+    return pd.DataFrame([{"comparison": f"{a} vs {b}", "r": r,
+                          **{key: result[key] for key in ("cost saving", "cost 2.5%", "cost 97.5%")}}
+                         for (a, b, r), result in zip(jobs, results, strict=True)])
 
-for name, frame in {"robustness_vix_lag": lag_table, "robustness_vix_lag_comparisons": lag_compared,
-                    "cost_by_r": costs, "calibration": calibration}.items():
-    frame.to_csv(f"tables/{name}.csv")
+
+def calibration(oof):
+    """Mean predicted probability against the actual onset rate, per bin of predicted probability."""
+    bins = pd.cut(oof.p, PROBABILITY_BINS, include_lowest=True)
+    return oof.groupby(bins, observed=True).agg(days=("y", "size"), predicted=("p", "mean"), actual=("y", "mean"))
+
+
+oofs = load_predictions("benchmarks", "logistic", "boosting")
+lag_table, lag_compared = previous_day_vix()
+costs, savings = cost_table(oofs), cost_savings(oofs)
+calibrated = pd.concat({name: calibration(oofs[name]) for name in ("VIX", "S+V", "S+V+A")}, names=["model", "p bin"])
+
+lag_table.to_csv("tables/robustness_vix_lag.csv")
+lag_compared.to_csv("tables/robustness_vix_lag_comparisons.csv")
+costs.to_csv("tables/cost_by_r.csv")
 savings.to_csv("tables/cost_savings_by_r.csv", index=False)
-print(lag_table.T.astype(float).round(3).to_string(), lag_compared.T.to_string(), costs.round(1).to_string(),
-      savings.round(2).to_string(index=False), calibration.round(3).to_string(), sep="\n\n")
+calibrated.to_csv("tables/calibration.csv")
+show(lag_table.T, lag_compared.T, costs, savings, calibrated)

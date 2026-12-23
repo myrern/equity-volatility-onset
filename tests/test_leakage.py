@@ -10,7 +10,6 @@ from src.report import one_step_beyond
 from src.target import H, cutoffs, forward_vol
 from src.validation import inner_folds, nested_walk_forward, walk_forward, year_fold
 
-
 LOGISTIC_GRID = [{"C": C} for C in (0.01, 0.1, 1, 10)]
 BOOSTING_GRID = [{"max_depth": 2, "max_iter": n, "min_samples_leaf": 200} for n in (50, 100)]
 
@@ -32,7 +31,7 @@ def rewrite_future(daily, start):
 def test_folds_are_purged_and_stop_before_end(daily):
     index = daily.index
     for year in range(1993, 1998):
-        _, train, val = year_fold(index, year, end="1997-07-01") if year == 1997 else year_fold(index, year)
+        _, train, val = year_fold(index, year, end="1997-07-01")
         assert train[-1] + H == val[0] - 1                   # the last training label ends the day before the year
         assert (index[val].year == year).all()
     assert index[val[-1] + H] < pd.Timestamp("1997-07-01") <= index[val[-1] + H + 1]
@@ -57,7 +56,7 @@ def test_nested_walk_forward_ignores_the_future(daily, make_model, grid):
     """Prices are rewritten from the first day of the predicted year. Its first prediction uses that day's close, so the
     check compares the chosen setting and the cutoff, and the model's predictions on unchanged inputs."""
     fold = year_fold(daily.index, 1998)
-    changed = rewrite_future(daily, fold[2][0])
+    changed = rewrite_future(daily, fold.val_rows[0])
     results = []
     for d in (daily, changed):
         X, fwd = build_features(d), forward_vol(d.close)
@@ -80,7 +79,7 @@ def test_the_check_above_would_catch_a_leak(data, monkeypatch):
     fold = year_fold(X.index, 1996)
     args = (X, fwd, FEATURE_SETS["S"], logistic_model, [fold])
     honest = walk_forward(*args)
-    monkeypatch.setattr(validation, "cutoffs", lambda v, f, rows: cutoffs(v, f, np.append(rows, fold[2])))
+    monkeypatch.setattr(validation, "cutoffs", lambda v, f, rows: cutoffs(v, f, np.append(rows, fold.val_rows)))
     assert honest.c_calm.iloc[0] != walk_forward(*args).c_calm.iloc[0]
 
 

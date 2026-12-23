@@ -1,5 +1,5 @@
-"""LHAR benchmark (Corsi and Renò 2012; PLAN.md §5, amendment 4): a linear regression of log forward volatility on past
-volatility and past negative returns over a day, a week and a month."""
+"""LHAR benchmark (Corsi and Renò 2012; PLAN.md §5, amendment 4): a linear regression of log forward volatility on
+past volatility and past negative returns over a day, a week and a month."""
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
