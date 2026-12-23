@@ -5,10 +5,10 @@ import pandas as pd
 
 from src.target import H, episode_starts
 
-ALERT_SHARE = 0.10
+ALERT_SHARES = (0.10, 0.05)          # share of calm days with an alert; 5% added in amendment 5
 
 
-def top_alerts(oof, share=ALERT_SHARE):
+def top_alerts(oof, share):
     """Alert on the `share` highest-scored days, so every model alerts on the same number of days."""
     alerts = np.zeros(len(oof), dtype=bool)
     alerts[np.argsort(-oof.p.to_numpy(), kind="stable")[:round(share * len(oof))]] = True
@@ -45,9 +45,12 @@ def chance_detection(oof, vol20, alerts):
 
 
 def episode_summary(oof, vol20):
-    """Detection rate with its chance level, median lead, and false-alarm days per year."""
-    alerts = top_alerts(oof)
-    table = episode_table(oof, vol20, alerts)
-    return {"episodes": len(table), "detection rate": table.detected.mean(),
-            "chance": chance_detection(oof, vol20, alerts), "median lead": table.lead.median(),
-            "false-alarm days per year": (alerts & (oof.y == 0)).sum() / oof.year.nunique()}
+    """Per alert share: detection rate, its chance level, median lead, and false-alarm days per year."""
+    out = {}
+    for share in ALERT_SHARES:
+        alerts = top_alerts(oof, share)
+        table = episode_table(oof, vol20, alerts)
+        out |= {f"detected ({share:.0%})": table.detected.mean(), f"chance ({share:.0%})": chance_detection(oof, vol20, alerts),
+                f"median lead ({share:.0%})": table.lead.median(),
+                f"false alarms per year ({share:.0%})": (alerts & (oof.y == 0)).sum() / oof.year.nunique()}
+    return out

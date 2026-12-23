@@ -298,3 +298,21 @@ now stops 10 days before the test period, as §7 intends.
 
 **Expectations:** S+A beats S modestly. S+V+A vs S+V is close to zero and probably fails the rule. Boosting does not
 beat the logistic.
+
+### Amendment 4 (2026-12-23): LHAR details
+
+**Seen when made:** the same as for amendment 3; still no model or benchmark result. §5 leaves two things open.
+
+- **Daily volatility term:** the Parkinson range volatility of day t. With daily closes the alternative is |r_t|, whose
+  log is undefined on a zero return and extremely noisy near one. The weekly (5-day) and monthly (22-day) terms use
+  close-to-close volatility.
+- **Leverage terms:** min(r̄, 0), where r̄ is the mean return over the last 1, 5 and 22 days (Corsi and Renò's form,
+  replacing the averages of min(r, 0) in §5).
+- As in §3 and §5, LHAR is fitted on all training days, not only calm ones, and scored on the same calm days as the
+  other models.
+
+### Amendment 5 (2026-12-23): a second alert level for episode detection
+
+**Seen when made:** the benchmark results on validation (step 7). No challenger model. With alerts on 10% of days, the
+VIX and LHAR already detect 95% and 100% of the episodes, so the measure cannot separate models. Detection is therefore
+also reported at 5%. The 10% level stays, and the headline comparison and decision rule do not use episode detection.

@@ -55,4 +55,4 @@ def test_episode_detection_lead_and_chance():
 
 
 def test_top_alerts_are_equally_many_even_with_ties():
-    assert top_alerts(make_oof(np.zeros(50), np.zeros(50))).sum() == 5
+    assert top_alerts(make_oof(np.zeros(50), np.zeros(50)), share=0.10).sum() == 5
