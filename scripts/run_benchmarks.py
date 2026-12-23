@@ -3,7 +3,8 @@ import pandas as pd
 
 from src.benchmarks import lhar_walk_forward
 from src.evaluation import yearly_pr_auc
-from src.report import load_data, results_table, tuned_logistic
+from src.models import LOGISTIC_SPACE, logistic_model
+from src.report import load_data, results_table, tuned_model
 from src.validation import validation_folds
 
 daily, X, fwd = load_data()
@@ -11,8 +12,8 @@ folds = validation_folds(daily.index)
 
 oofs = {}
 for name in ("persistence", "VIX"):
-    oofs[name], chosen = tuned_logistic(X, fwd, name, folds)
-    print(name, "C by year:", chosen)
+    oofs[name], chosen = tuned_model(X, fwd, name, folds, logistic_model, LOGISTIC_SPACE)
+    print(name, "C by year:", {year: setting["C"] for year, setting in chosen.items()})
 oofs["LHAR"] = lhar_walk_forward(daily, fwd, folds, template=oofs["VIX"])
 
 NO_SKILL, days = "no skill (base rate)", oofs["VIX"]

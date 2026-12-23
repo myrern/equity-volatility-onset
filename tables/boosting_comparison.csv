@@ -1,0 +1,2 @@
+,pooled PR-AUC diff,pooled 2.5%,pooled 97.5%,mean PR-AUC diff,years better,years,cost saving,cost 2.5%,cost 97.5%,better
+boosting vs logistic,-0.05039502782832822,-0.09476933316743841,0.008269758323577401,-0.03622342434340892,2,14,-0.025746652935118432,-2.47167868177137,2.368692070030896,False

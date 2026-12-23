@@ -5,9 +5,14 @@ import pytest
 
 from src import validation
 from src.features import FEATURE_SETS, build_features
-from src.models import BOOSTING_GRID, LOGISTIC_GRID, boosting_model, logistic_model
+from src.models import boosting_model, logistic_model
+from src.report import one_step_beyond
 from src.target import H, cutoffs, forward_vol
 from src.validation import inner_folds, nested_walk_forward, walk_forward, year_fold
+
+
+LOGISTIC_GRID = [{"C": C} for C in (0.01, 0.1, 1, 10)]
+BOOSTING_GRID = [{"max_depth": 2, "max_iter": n, "min_samples_leaf": 200} for n in (50, 100)]
 
 
 @pytest.fixture(scope="module")
@@ -47,7 +52,7 @@ def test_features_match_their_definitions(daily):
     assert set(FEATURE_SETS["S+V+A"]) == set(X.columns)
 
 
-@pytest.mark.parametrize("make_model, grid", [(logistic_model, LOGISTIC_GRID), (boosting_model, BOOSTING_GRID[:2])])
+@pytest.mark.parametrize("make_model, grid", [(logistic_model, LOGISTIC_GRID), (boosting_model, BOOSTING_GRID)])
 def test_nested_walk_forward_ignores_the_future(daily, make_model, grid):
     """Prices are rewritten from the first day of the predicted year. Its first prediction uses that day's close, so the
     check compares the chosen setting and the cutoff, and the model's predictions on unchanged inputs."""
@@ -100,3 +105,13 @@ def test_brier_breaks_the_tie_when_one_feature_makes_every_c_rank_alike(data):
     X, fwd = data
     _, chosen = nested_walk_forward(X, fwd, ["vol_20d"], logistic_model, LOGISTIC_GRID, [year_fold(X.index, 1998)])
     assert chosen[1998] != LOGISTIC_GRID[0]
+
+
+def test_edge_rule_adds_one_step_on_the_right_side():
+    assert one_step_beyond("C", [0.01, 0.1, 1, 10], 10) == [0.01, 0.1, 1, 10, 100]
+    assert one_step_beyond("C", [0.01, 0.1, 1, 10], 0.01) == [0.001, 0.01, 0.1, 1, 10]
+    assert one_step_beyond("C", [0.01, 0.1, 1, 10], 1) == [0.01, 0.1, 1, 10]
+    assert one_step_beyond("max_iter", [50, 100, 200, 400], 50) == [25, 50, 100, 200, 400]
+    assert one_step_beyond("max_depth", [2, 3], 2) == [1, 2, 3]
+    assert one_step_beyond("min_samples_leaf", [200, 50], 200) == [400, 200, 50]          # descending order
+    assert one_step_beyond("min_samples_leaf", [200, 50], 50) == [200, 50, 25]

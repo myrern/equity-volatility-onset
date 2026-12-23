@@ -1,11 +1,10 @@
 """Step 8: the logistic ladder and the headline comparison on the validation years. Run: python -m scripts.run_logistic"""
 import pandas as pd
-from joblib import Parallel, delayed
 
 from src.evaluation import compare, yearly_pr_auc
 from src.features import FEATURE_SETS
-from src.models import logistic_model
-from src.report import load_data, results_table, tuned_logistic
+from src.models import LOGISTIC_SPACE, logistic_model
+from src.report import load_data, results_table, tuned_model
 from src.validation import validation_folds, walk_forward
 
 COMPARISONS = [("S+V+A", "S+V"), ("S+A", "S"), ("S+V+A", "VIX")]          # the first is the headline (amendment 3)
@@ -32,9 +31,9 @@ daily, X, fwd = load_data()
 folds = validation_folds(daily.index)
 benchmarks = pd.read_parquet("data/processed/oof_benchmarks.parquet")
 oofs, C_by_year = {"VIX": benchmarks.loc["VIX"]}, {}
-LADDER = ("S", "S+A", "S+V", "S+V+A")
-for name, result in zip(LADDER, Parallel(n_jobs=4)(delayed(tuned_logistic)(X, fwd, name, folds) for name in LADDER)):
-    oofs[name], C_by_year[name] = result
+for name in ("S", "S+A", "S+V", "S+V+A"):
+    oofs[name], chosen = tuned_model(X, fwd, name, folds, logistic_model, LOGISTIC_SPACE)
+    C_by_year[name] = {year: setting["C"] for year, setting in chosen.items()}
     print(name, "C by year:", C_by_year[name])
 
 table = results_table(oofs, X["vol_20d"]).drop(index="VIX")
