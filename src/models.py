@@ -16,8 +16,8 @@ BOOSTING_GRID = list(ParameterGrid({"max_iter": [50, 100, 200, 400], "max_depth"
 
 def logistic_model(columns, C=1.0):
     """Logs of the volatility levels, standardisation, L2-regularised logistic regression."""
-    logs = ColumnTransformer([("log", FunctionTransformer(np.log), [c for c in columns if c in LOG_COLUMNS])],
-                             remainder="passthrough")
+    logs = ColumnTransformer([("log", FunctionTransformer(np.log, feature_names_out="one-to-one"),
+                               [c for c in columns if c in LOG_COLUMNS])], remainder="passthrough")
     return make_pipeline(logs, StandardScaler(), LogisticRegression(C=C, max_iter=1000))
 
 
